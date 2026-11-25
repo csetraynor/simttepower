@@ -1,3 +1,32 @@
+# simttepower 0.2.0
+
+Two analysis functions for the case a PK/PD-driven hazard tends to
+produce: an effect that is not proportional over time, because the drug
+accumulates, or acts with a delay, or wanes.
+
+* `analysis_rmst()`: the difference in restricted mean survival time
+  between two arms, up to a horizon `tau`. An effect measure that stays
+  interpretable when the hazard ratio does not. Returns `estimate`,
+  `se`, `p`, `tau` and `converged`, so both rejection rules read it and
+  `summary()` carries a standard error for it. `tau = NULL` uses the
+  largest horizon both arms support and refuses, rather than
+  extrapolates, a longer one.
+* `analysis_wlr()`: the Fleming-Harrington weighted log-rank test.
+  `rho` shifts weight between early and late events; `rho < 0` is the
+  one to reach for when separation emerges late. `analysis_logrank()` is
+  now the `rho = 0` case of this function and is unchanged in
+  behaviour.
+
+Both need only `survival`, already a `Suggests`.
+
+* `plot_power()`'s `se_col` no longer guesses a `"<y>_se"` column. It
+  uses `reject_se` for the default `y`, and otherwise draws a ribbon
+  only from a column you name. The guess could never match anything
+  `summary()` produced.
+* The analysis-function contract is documented as what the engine
+  actually does, `function(events) -> named numeric`, with the closure
+  pattern for passing options.
+
 # simttepower 0.1.0
 
 First release. A companion to [simtte](https://github.com/csetraynor/simtte)
