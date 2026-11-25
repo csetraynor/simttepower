@@ -62,7 +62,14 @@ reject_direction <- function(row, truth, alpha = 0.05, p_col = NULL,
 
 .pick_named <- function(row, explicit_col, prefix) {
     if (!is.null(explicit_col)) return(.row_value(row, explicit_col))
-    if (prefix %in% names(row)) return(.row_value(row, prefix))
+    # An exactly-named column wins, but only when it holds a value. A run
+    # mixing analyses that name their p-value differently (`p` from
+    # analysis_logrank(), `p_<term>` from analysis_coxph()) gives every
+    # row the union of both columns, so the bare `p` is present and NA on
+    # the rows that reported `p_<term>` instead. Falling through on NA
+    # reads the right one for each row.
+    exact <- if (prefix %in% names(row)) .row_value(row, prefix) else NULL
+    if (!is.null(exact) && !is.na(exact)) return(exact)
     cands <- grep(paste0("^", prefix, "_"), names(row), value = TRUE)
     if (length(cands) == 1L) return(.row_value(row, cands))
     if (length(cands) > 1L) {

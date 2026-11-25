@@ -45,11 +45,12 @@ utils::globalVariables(".data")
 #'   isn't one, never an error (a `y` with no natural SE, e.g.
 #'   `"median_runtime_sec"`, is a perfectly good plot on its own).
 #' @param se_col Character scalar or `NULL` (default): the column to
-#'   draw the CI ribbon from. `NULL` auto-pairs by convention --
-#'   `"reject_se"` when `y = "reject_rate"` (the default), or `"<y>_se"`
-#'   for any other `y` if that column exists in `summary` -- and draws
-#'   no ribbon if neither is found. An explicit `se_col` must be a real
-#'   column of `summary`; errors clearly, naming it, otherwise.
+#'   draw the CI ribbon from. `NULL` uses `"reject_se"` for the default
+#'   `y = "reject_rate"`, and draws no ribbon otherwise. Name a column
+#'   explicitly for any other `y` that has a standard error, e.g.
+#'   `plot_power(s, x = "n", y = "estimate", se_col = "se")` for an
+#'   [analysis_rmst()] run. An explicit `se_col` must be a real column
+#'   of `summary`; errors clearly, naming it, otherwise.
 #'
 #' @return A `ggplot` object.
 #' @seealso [summary.simttepower_result()], [power_sim()]
@@ -89,10 +90,30 @@ plot_power <- function(summary, x, y = "reject_rate", color = NULL,
                 paste(cols, collapse = ", "), ").", call. = FALSE)
         }
     }
-    se_col <- .resolve_se_col(y, se_col, cols)
+    # No ribbon unless there is a named SE column, or the default y with
+    # its own summary()-computed binomial SE.
+    if (is.null(se_col) && identical(y, "reject_rate") &&
+        "reject_se" %in% cols) {
+        se_col <- "reject_se"
+    }
 
     d <- as.data.frame(summary)
     if (!is.null(color)) d[[color]] <- factor(d[[color]])
+
+    draw_ci <- isTRUE(ci) && !is.null(se_col)
+    if (draw_ci) {
+        lo <- d[[y]] - 1.96 * d[[se_col]]
+        hi <- d[[y]] + 1.96 * d[[se_col]]
+        # A rejection rate is a proportion, so its ribbon is clipped to
+        # [0, 1]. Any other `y` (an RMST difference, say) is not, and
+        # clipping it there would silently move the band.
+        if (identical(y, "reject_rate")) {
+            lo <- pmax(0, lo)
+            hi <- pmin(1, hi)
+        }
+        d[[".ci_lo"]] <- lo
+        d[[".ci_hi"]] <- hi
+    }
 
     mapping <- if (is.null(color)) {
         ggplot2::aes(x = .data[[x]], y = .data[[y]])
@@ -102,16 +123,11 @@ plot_power <- function(summary, x, y = "reject_rate", color = NULL,
     }
     p <- ggplot2::ggplot(d, mapping)
 
-    draw_ci <- isTRUE(ci) && !is.null(se_col)
     if (draw_ci) {
         ribbon_mapping <- if (is.null(color)) {
-            ggplot2::aes(
-                ymin = pmax(0, .data[[y]] - 1.96 * .data[[se_col]]),
-                ymax = pmin(1, .data[[y]] + 1.96 * .data[[se_col]]))
+            ggplot2::aes(ymin = .data[[".ci_lo"]], ymax = .data[[".ci_hi"]])
         } else {
-            ggplot2::aes(
-                ymin = pmax(0, .data[[y]] - 1.96 * .data[[se_col]]),
-                ymax = pmin(1, .data[[y]] + 1.96 * .data[[se_col]]),
+            ggplot2::aes(ymin = .data[[".ci_lo"]], ymax = .data[[".ci_hi"]],
                 fill = .data[[color]], group = .data[[color]])
         }
         p <- p + ggplot2::geom_ribbon(ribbon_mapping, alpha = 0.15, colour = NA)
@@ -125,15 +141,4 @@ plot_power <- function(summary, x, y = "reject_rate", color = NULL,
         p <- p + ggplot2::labs(y = "Rejection rate")
     }
     p
-}
-
-# NULL se_col: auto-pair by convention -- "reject_se" for the default
-# y = "reject_rate" (unchanged from before se_col existed), "<y>_se"
-# for any other y, if that column exists; NULL (no ribbon, ever) if
-# neither is found. An explicit se_col is validated by the caller's own
-# column-membership loop before this runs.
-.resolve_se_col <- function(y, se_col, cols) {
-    if (!is.null(se_col)) return(se_col)
-    auto <- if (identical(y, "reject_rate")) "reject_se" else paste0(y, "_se")
-    if (auto %in% cols) auto else NULL
 }

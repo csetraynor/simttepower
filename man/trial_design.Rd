@@ -12,10 +12,13 @@ unique. Single-arm designs are allowed (simtte itself is
 single-cohort) -- \code{trial_design()} does not assume a comparison.}
 
 \item{analyses}{A named list of analysis functions, each with the
-contract \verb{function(events, ...) -> named numeric} (see
-\code{\link[=analysis_coxph]{analysis_coxph()}}, \code{\link[=analysis_logrank]{analysis_logrank()}}, and the "Analysis
-functions" section of \verb{reports/01_phase1_plan.md}). The names become
-the \code{analysis} column in \code{power_sim()} results.}
+contract \verb{function(events) -> named numeric}. The engine passes
+\code{events} and nothing else, so set any other option with a closure:
+\code{list(trend = function(ev) analysis_coxph(ev, formula = ~ dose))}.
+See \link{analysis_functions} for the full contract and the built-ins
+(\code{\link[=analysis_coxph]{analysis_coxph()}}, \code{\link[=analysis_logrank]{analysis_logrank()}}, \code{\link[=analysis_wlr]{analysis_wlr()}},
+\code{\link[=analysis_rmst]{analysis_rmst()}}). The names become the \code{analysis} column in
+\code{power_sim()} results.}
 
 \item{end}{Optional trial-level follow-up, used for any arm that does
 not set its own \code{end}. An arm's own \code{end} (via \code{arm(..., end = )},

@@ -4,10 +4,13 @@
 #'   unique. Single-arm designs are allowed (simtte itself is
 #'   single-cohort) -- `trial_design()` does not assume a comparison.
 #' @param analyses A named list of analysis functions, each with the
-#'   contract `function(events, ...) -> named numeric` (see
-#'   [analysis_coxph()], [analysis_logrank()], and the "Analysis
-#'   functions" section of `reports/01_phase1_plan.md`). The names become
-#'   the `analysis` column in `power_sim()` results.
+#'   contract `function(events) -> named numeric`. The engine passes
+#'   `events` and nothing else, so set any other option with a closure:
+#'   `list(trend = function(ev) analysis_coxph(ev, formula = ~ dose))`.
+#'   See [analysis_functions] for the full contract and the built-ins
+#'   ([analysis_coxph()], [analysis_logrank()], [analysis_wlr()],
+#'   [analysis_rmst()]). The names become the `analysis` column in
+#'   `power_sim()` results.
 #' @param end Optional trial-level follow-up, used for any arm that does
 #'   not set its own `end`. An arm's own `end` (via `arm(..., end = )`,
 #'   part of its `...` passthrough to `sim_tte_ode()`) always wins.

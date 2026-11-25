@@ -39,11 +39,12 @@ isn't one, never an error (a \code{y} with no natural SE, e.g.
 \code{"median_runtime_sec"}, is a perfectly good plot on its own).}
 
 \item{se_col}{Character scalar or \code{NULL} (default): the column to
-draw the CI ribbon from. \code{NULL} auto-pairs by convention --
-\code{"reject_se"} when \code{y = "reject_rate"} (the default), or \code{"<y>_se"}
-for any other \code{y} if that column exists in \code{summary} -- and draws
-no ribbon if neither is found. An explicit \code{se_col} must be a real
-column of \code{summary}; errors clearly, naming it, otherwise.}
+draw the CI ribbon from. \code{NULL} uses \code{"reject_se"} for the default
+\code{y = "reject_rate"}, and draws no ribbon otherwise. Name a column
+explicitly for any other \code{y} that has a standard error, e.g.
+\code{plot_power(s, x = "n", y = "estimate", se_col = "se")} for an
+\code{\link[=analysis_rmst]{analysis_rmst()}} run. An explicit \code{se_col} must be a real column
+of \code{summary}; errors clearly, naming it, otherwise.}
 }
 \value{
 A \code{ggplot} object.

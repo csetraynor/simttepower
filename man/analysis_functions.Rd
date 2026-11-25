@@ -4,6 +4,8 @@
 \alias{analysis_functions}
 \alias{analysis_coxph}
 \alias{analysis_logrank}
+\alias{analysis_wlr}
+\alias{analysis_rmst}
 \title{Built-in analysis functions}
 \usage{
 analysis_coxph(
@@ -16,6 +18,24 @@ analysis_coxph(
 
 analysis_logrank(
   events,
+  group = "arm",
+  time_var = "sim_time",
+  status_var = "sim_status",
+  ...
+)
+
+analysis_wlr(
+  events,
+  rho = 0,
+  group = "arm",
+  time_var = "sim_time",
+  status_var = "sim_status",
+  ...
+)
+
+analysis_rmst(
+  events,
+  tau = NULL,
   group = "arm",
   time_var = "sim_time",
   status_var = "sim_status",
@@ -37,27 +57,76 @@ gives \code{k - 1} contrasts against the first arm.}
 \code{survival::Surv()}. Defaults match \code{sim_tte_ode()}'s own output
 (\code{"sim_time"}, \code{"sim_status"}).}
 
-\item{...}{Passed on to \code{survival::coxph()}.}
+\item{...}{Passed on to \code{survival::coxph()}, \code{survival::survdiff()}
+or \code{survival::survfit()} respectively.}
 
 \item{group}{Column name in \code{events} defining the groups compared.
 Default \code{"arm"}.}
+
+\item{rho}{Fleming-Harrington weight exponent for
+\code{analysis_wlr()}, passed to \code{survival::survdiff()}. \code{rho = 0}
+(default) is the unweighted log-rank test; \code{rho > 0} weights early
+events more heavily, \code{rho < 0} weights late events more heavily,
+which is the case of interest when a PK/PD hazard separates late
+(drug accumulation) rather than immediately.}
+
+\item{tau}{For \code{analysis_rmst()}: the horizon to restrict the mean
+survival time to. \code{NULL} (default) uses the largest horizon valid
+in both arms, \code{min} over arms of that arm's last observed time,
+which is the standard RMST truncation and varies from replicate to
+replicate (the returned \code{tau} records which value was used). A
+\code{tau} larger than that is an error rather than a silent
+extrapolation beyond one arm's data.}
 }
 \value{
-A named numeric vector. \code{analysis_coxph()} returns, for every
-term \code{coxph()} fits (named by \code{coxph()}'s own term/dummy-level
-name): \verb{estimate_<term>} (log-HR), \verb{se_<term>}, \verb{p_<term>},
-\verb{hr_<term>}, \verb{hr_lo_<term>}, \verb{hr_hi_<term>}; plus \code{converged} (\code{1}
-if the fit succeeded, \code{0} otherwise, with every other value \code{NA}).
+A named numeric vector.
+
+\code{analysis_coxph()}: for every term \code{coxph()} fits (named by
+\code{coxph()}'s own term/dummy-level name) \verb{estimate_<term>} (log-HR),
+\verb{se_<term>}, \verb{p_<term>}, \verb{hr_<term>}, \verb{hr_lo_<term>},
+\verb{hr_hi_<term>}; plus \code{converged}.
+
+\code{analysis_logrank()} and \code{analysis_wlr()}: \code{p} and \code{converged}.
+
+\code{analysis_rmst()}: \code{estimate} (the RMST difference, second arm
+minus first), \code{se}, \code{p} (two-sided z-test of \code{estimate / se}),
+\code{tau} (the horizon used) and \code{converged}.
+
+\code{converged} is \code{1} when the fit succeeded and \code{0} otherwise, with
+the other elements absent or \code{NA}.
 }
 \description{
-The analysis-function contract is \verb{function(events, ...) -> named numeric}. \code{events} is whatever \code{\link[=power_sim]{power_sim()}} assembles for one
-replicate: every arm's \code{sim_tte_ode()} events, row-bound, with \code{arm}
-(and, when set, \code{regimen}, \code{dose}, and any \code{covariates} columns)
-already joined on by the engine (see
-\verb{reports/01_phase1_plan.md} addendum, "Estimand scope and group
-labels"). Both built-ins here are guarded: calling either without the
-\code{survival} package installed gives a clear error, not a cryptic one.
+An analysis function turns one replicate's simulated events into a
+named numeric vector of statistics. Register them through
+\code{\link[=trial_design]{trial_design()}}'s \code{analyses} argument; \code{\link[=power_sim]{power_sim()}} calls each one
+on every replicate.
 }
+\section{The analysis-function contract}{
+
+An analysis function is \verb{function(events) -> named numeric}. The
+engine passes \code{events} and nothing else, so supply any other option
+by wrapping the call in a closure:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{analyses = list(
+  arm    = analysis_coxph,
+  trend  = function(ev) analysis_coxph(ev, formula = ~ dose),
+  rmst12 = function(ev) analysis_rmst(ev, tau = 12),
+  late   = function(ev) analysis_wlr(ev, rho = 1)
+)
+}\if{html}{\out{</div>}}
+
+\code{events} is whatever \code{\link[=power_sim]{power_sim()}} assembles for one replicate: every
+arm's \code{sim_tte_ode()} events, row-bound, with \code{arm} (and, when set,
+\code{regimen}, \code{dose}, and any \code{covariates} columns) already joined on by
+the engine. The names of the returned vector become result columns. A
+\code{p} or single \verb{p_*} element is what \code{\link[=reject_default]{reject_default()}} reads; an
+\code{estimate}/\verb{estimate_*} element whose name matches a scenario's
+\code{truth} is what \code{\link[=reject_direction]{reject_direction()}} reads.
+
+Every built-in here needs the \code{survival} package, and says so
+clearly if it is missing rather than failing cryptically.
+}
+
 \examples{
 \donttest{
 comparator <- arm(label = "comparator", n = 60, model = "irm1_hazard",
@@ -76,6 +145,12 @@ events <- rbind(
 )
 analysis_coxph(events)
 analysis_logrank(events)
+# Weighted towards late events, where a PK/PD hazard often separates:
+analysis_wlr(events, rho = -1)
+# RMST difference to the largest horizon both arms support:
+analysis_rmst(events)
+# ... or to a horizon you choose:
+analysis_rmst(events, tau = 12)
 }
 }
 \seealso{

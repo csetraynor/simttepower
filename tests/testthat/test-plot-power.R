@@ -75,17 +75,24 @@ test_that("plot_power() skips the ribbon for a non-default y with no matching se
     expect_false("GeomRibbon" %in% layer_geoms)
 })
 
-test_that("plot_power() auto-pairs a <y>_se column by convention", {
+test_that("plot_power() draws no ribbon for a non-default y unless se_col names one", {
     skip_if_not_installed("ggplot2")
     s <- .plot_summary()
-    s$my_estimate <- s$reject_rate  # any numeric y
-    s$my_estimate_se <- s$reject_se  # "<y>_se" convention
-    p <- plot_power(s, x = "IC50", y = "my_estimate")
-    layer_geoms <- vapply(p$layers, function(l) class(l$geom)[1], "")
-    expect_true("GeomRibbon" %in% layer_geoms)
+    s$my_estimate <- s$reject_rate
+    s$my_estimate_se <- s$reject_se
+    # A "<y>_se" column is no longer paired by guesswork: summary() never
+    # produced one, so the convention could not fire on a real result.
+    p_guess <- plot_power(s, x = "IC50", y = "my_estimate")
+    expect_false("GeomRibbon" %in%
+        vapply(p_guess$layers, function(l) class(l$geom)[1], ""))
+    # Naming it explicitly is the supported path.
+    p_named <- plot_power(s, x = "IC50", y = "my_estimate",
+        se_col = "my_estimate_se")
+    expect_true("GeomRibbon" %in%
+        vapply(p_named$layers, function(l) class(l$geom)[1], ""))
 })
 
-test_that("plot_power(se_col = ) overrides the auto-paired column", {
+test_that("plot_power(se_col = ) overrides the default reject_se column", {
     skip_if_not_installed("ggplot2")
     s <- .plot_summary()
     # Synthetic, non-degenerate values: .plot_summary()'s own tiny grid
