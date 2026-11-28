@@ -1,3 +1,44 @@
+# simttepower 0.3.0
+
+Two more analysis functions, still with no dependency beyond
+`survival`, and a fix for a way the rejection rules could report zero
+power for a whole analysis without saying anything.
+
+* `analysis_aft()`: a parametric accelerated-failure-time fit
+  (`survival::survreg()`, Weibull by default). The estimand is an
+  acceleration factor rather than a hazard ratio, reported per term on
+  survreg's log-time scale, so `0` is no effect and **positive means
+  longer event times**. That is the opposite direction to
+  `analysis_coxph()`'s log hazard ratio, and because both name their
+  terms the same way, one `truth` will match both and be right for only
+  one of them. The help page has a table of which direction is a
+  benefit for each built-in; read it before declaring a `truth`.
+* `analysis_milestone()`: the difference in Kaplan-Meier survival at a
+  prespecified landmark time `t`, with the standard error from the two
+  arms' Greenwood standard errors. `t` is required, and a `t` beyond
+  either arm's follow-up is refused rather than extrapolated, the same
+  discipline `analysis_rmst()` applies to `tau`.
+
+## A silent zero becomes an error
+
+`summary()` caught every error the rejection rule raised and recorded
+it as a non-rejection. The errors it was hiding are configuration
+problems that affect whole analyses, so the effect was a `reject_rate`
+of 0 presented as a result. Two cases, both now loud:
+
+* An analysis reporting one p-value per term, such as
+  `analysis_coxph(formula = ~ arm + age)`, left the rule unable to
+  choose between `p_armexperimental` and `p_age`. It now says so, and
+  `summary(res, p_col = "p_armexperimental")` is the answer.
+* A `truth` naming one estimand's estimate column, in a run that also
+  registers an analysis naming its own differently, now reports the
+  mismatch instead of recording that analysis as never rejecting. A row
+  that reported no estimate at all, such as a failed fit or a log-rank
+  test, is unchanged and still counts as no rejection.
+
+Runs that were already unambiguous are unaffected. A run that now
+errors was previously reporting a wrong number.
+
 # simttepower 0.2.0
 
 Two analysis functions for the case a PK/PD-driven hazard tends to

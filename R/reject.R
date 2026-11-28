@@ -88,8 +88,29 @@ reject_direction <- function(row, truth, alpha = 0.05, p_col = NULL,
     }
     common <- intersect(names(truth), names(row))
     if (length(common) == 1L) {
-        return(list(estimate = .row_value(row, common),
-            truth = unname(truth[[common]])))
+        est <- .row_value(row, common)
+        # A run mixing analyses gives every row the union of all their
+        # estimate columns. If the one `truth` names is empty here but
+        # this row reported a different one, `truth` belongs to another
+        # analysis and silently treating that as "no rejection" would
+        # report zero power for a whole analysis. A row with no estimate
+        # at all is a failed fit, which stays FALSE as documented.
+        others <- setdiff(grep("^estimate(_|$)", names(row), value = TRUE),
+            common)
+        if (!is.null(est) && is.na(est) && length(others) &&
+            any(!is.na(unlist(row[others])))) {
+            which_one <- if (is.null(row[["analysis"]])) "" else {
+                paste0(" '", row[["analysis"]], "'")
+            }
+            stop("`truth` names '", common, "', which the analysis",
+                which_one, " did not report (it reported ",
+                paste(others, collapse = ", "), "). One `truth` cannot ",
+                "serve analyses that name or sign their estimates ",
+                "differently -- use reject_default(), or run each ",
+                "estimand in its own power_sim() call with its own ",
+                "`truth`.", call. = FALSE)
+        }
+        return(list(estimate = est, truth = unname(truth[[common]])))
     }
     if (length(common) > 1L) {
         stop("Cannot auto-match a single truth/estimate column (candidates: ",

@@ -61,11 +61,16 @@ summary.simttepower_result <- function(object, ...) {
     scn_truth <- stats::setNames(lapply(grid$scenario, `[[`, "truth"),
         grid$scenario_id)
 
+    # A rejection rule that errors is a configuration problem (an
+    # ambiguous p column, a `truth` naming another analysis's estimate),
+    # and it affects whole analyses rather than stray rows. Catching it
+    # here would report those analyses as never rejecting, so the error
+    # is left to surface with its own message, which says how to fix it.
     res$.reject <- vapply(seq_len(nrow(res)), function(i) {
         row <- res[i, , drop = FALSE]
         args <- c(list(row = row, alpha = alpha), extra_args)
         if (truth_supported) args$truth <- scn_truth[[row$scenario_id]]
-        isTRUE(tryCatch(do.call(reject_fn, args), error = function(e) FALSE))
+        isTRUE(do.call(reject_fn, args))
     }, logical(1))
 
     group_cols <- c("scenario_id",

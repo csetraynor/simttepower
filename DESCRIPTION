@@ -1,7 +1,7 @@
 Package: simttepower
 Title: Power and Operating-Characteristic Analysis for PK/PD Time-to-Event
     Trials
-Version: 0.2.0
+Version: 0.3.0
 Authors@R:
     person("Carlos", "Traynor", , "carlos.traynor.qcp@gmail.com", role = c("aut", "cre"))
 Description: A companion to 'simtte', providing trial replication and

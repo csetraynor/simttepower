@@ -6,6 +6,8 @@
 \alias{analysis_logrank}
 \alias{analysis_wlr}
 \alias{analysis_rmst}
+\alias{analysis_milestone}
+\alias{analysis_aft}
 \title{Built-in analysis functions}
 \usage{
 analysis_coxph(
@@ -41,6 +43,24 @@ analysis_rmst(
   status_var = "sim_status",
   ...
 )
+
+analysis_milestone(
+  events,
+  t,
+  group = "arm",
+  time_var = "sim_time",
+  status_var = "sim_status",
+  ...
+)
+
+analysis_aft(
+  events,
+  dist = "weibull",
+  group = "arm",
+  time_var = "sim_time",
+  status_var = "sim_status",
+  ...
+)
 }
 \arguments{
 \item{events}{A data frame (see Details).}
@@ -57,8 +77,8 @@ gives \code{k - 1} contrasts against the first arm.}
 \code{survival::Surv()}. Defaults match \code{sim_tte_ode()}'s own output
 (\code{"sim_time"}, \code{"sim_status"}).}
 
-\item{...}{Passed on to \code{survival::coxph()}, \code{survival::survdiff()}
-or \code{survival::survfit()} respectively.}
+\item{...}{Passed on to \code{survival::coxph()}, \code{survival::survdiff()},
+\code{survival::survfit()} or \code{survival::survreg()} respectively.}
 
 \item{group}{Column name in \code{events} defining the groups compared.
 Default \code{"arm"}.}
@@ -77,6 +97,14 @@ which is the standard RMST truncation and varies from replicate to
 replicate (the returned \code{tau} records which value was used). A
 \code{tau} larger than that is an error rather than a silent
 extrapolation beyond one arm's data.}
+
+\item{t}{For \code{analysis_milestone()}: the landmark time to compare
+survival at. Required, with no default, since a milestone is
+prespecified rather than read off the data. As with \code{tau}, a \code{t}
+beyond the follow-up of either arm is an error.}
+
+\item{dist}{For \code{analysis_aft()}: the parametric survival
+distribution, passed to \code{survival::survreg()}. Default \code{"weibull"}.}
 }
 \value{
 A named numeric vector.
@@ -91,6 +119,17 @@ A named numeric vector.
 \code{analysis_rmst()}: \code{estimate} (the RMST difference, second arm
 minus first), \code{se}, \code{p} (two-sided z-test of \code{estimate / se}),
 \code{tau} (the horizon used) and \code{converged}.
+
+\code{analysis_milestone()}: \code{estimate} (the difference in survival at
+\code{t}, second arm minus first), \code{se} (from the two Greenwood standard
+errors), \code{p}, \code{t} and \code{converged}.
+
+\code{analysis_aft()}: per fitted term, \verb{estimate_<term>} (the
+coefficient on survreg's log-time scale, so \code{0} is no effect and
+\strong{positive is longer survival}), \verb{se_<term>}, \verb{p_<term>}; plus
+\code{converged}. The intercept and scale parameter are not reported.
+See "Which direction is a benefit" above before declaring a \code{truth}
+for this analysis.
 
 \code{converged} is \code{1} when the fit succeeded and \code{0} otherwise, with
 the other elements absent or \code{NA}.
@@ -127,6 +166,33 @@ Every built-in here needs the \code{survival} package, and says so
 clearly if it is missing rather than failing cryptically.
 }
 
+\section{Which direction is a benefit}{
+
+The built-ins do not agree on the sign of a good result, because they
+do not estimate the same thing. For a treatment that delays events:\tabular{lll}{
+   Function \tab \code{estimate} is \tab A benefit is \cr
+   \code{analysis_coxph()} \tab a log hazard ratio \tab \strong{negative} (lower hazard) \cr
+   \code{analysis_aft()} \tab a log-time coefficient \tab \strong{positive} (longer times) \cr
+   \code{analysis_rmst()} \tab a difference in restricted mean survival \tab \strong{positive} (more event-free time) \cr
+   \code{analysis_milestone()} \tab a difference in survival at \code{t} \tab \strong{positive} (more survivors) \cr
+}
+
+
+This matters for \code{\link[=reject_direction]{reject_direction()}}, which rejects only when the
+estimate's sign matches a scenario's declared \code{truth}. \code{analysis_aft()}
+names its terms the same way \code{analysis_coxph()} does
+(\verb{estimate_<term>}), so one \code{truth} will be matched against both, and
+the sign that is right for one is wrong for the other. Declaring
+\code{truth = c(estimate_armexperimental = -0.4)} and registering both
+analyses in the same run gives a correct rejection rate for the Cox
+analysis and reports the AFT analysis as never rejecting, which reads
+as zero power rather than as a mistake.
+
+Until \code{truth} can be declared per analysis, use \code{\link[=reject_default]{reject_default()}}
+when a run mixes estimands, or run each estimand in its own
+\code{\link[=power_sim]{power_sim()}} call with its own \code{truth}.
+}
+
 \examples{
 \donttest{
 comparator <- arm(label = "comparator", n = 60, model = "irm1_hazard",
@@ -151,6 +217,17 @@ analysis_wlr(events, rho = -1)
 analysis_rmst(events)
 # ... or to a horizon you choose:
 analysis_rmst(events, tau = 12)
+# Survival difference at a prespecified landmark:
+analysis_milestone(events, t = 12)
+
+# The acceleration factor, on survreg's log-time scale. Note the sign
+# runs the opposite way to the Cox log hazard ratio above: here the
+# experimental arm having a *higher* IC50 (less drug effect, so events
+# sooner) shows up as a negative Cox estimate and a positive AFT one.
+cox <- analysis_coxph(events)
+aft <- analysis_aft(events)
+c(cox = cox[["estimate_armexperimental"]],
+  aft = aft[["estimate_armexperimental"]])
 }
 }
 \seealso{

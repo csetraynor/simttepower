@@ -21,13 +21,17 @@ test_that("a full scenario (dosing regimen x covariates x direction-aware reject
         end = 24, param = p, covariates = cov, beta = c(age = 0.01),
         data = ev_q4w, regimen = "q4w_loading")
 
+    # One analysis, not two. A covariate-adjusted fit reports a p-value
+    # per term (p_armexperimental, p_age), so the rejection rule has to
+    # be told which one counts; a second analysis reporting a bare `p`
+    # could not be served by that same choice. Mixing them needs a
+    # power_sim() call each.
     design <- trial_design(
         arms = list(comparator, experimental),
         analyses = list(
             coxph_adj = function(events) {
                 analysis_coxph(events, formula = ~ arm + age)
-            },
-            logrank = analysis_logrank
+            }
         )
     )
 
@@ -48,12 +52,16 @@ test_that("a full scenario (dosing regimen x covariates x direction-aware reject
         power_sim(grid, n_sims = 15, seed = 99, reject = reject_direction,
             progress = FALSE)
     )
-    expect_identical(nrow(res$results), 2L * 15L * 2L)
+    expect_identical(nrow(res$results), 2L * 15L)
     expect_true(all(c("estimate_age", "estimate_armexperimental") %in%
         names(res$results)))
 
-    s <- summary(res)
-    expect_identical(nrow(s), 2L * 2L)
+    # Name the term the rejection rule is about: with `~ arm + age` there
+    # is a p-value and an estimate per term, and guessing between them is
+    # refused rather than silently resolved.
+    s <- summary(res, p_col = "p_armexperimental",
+        estimate_col = "estimate_armexperimental")
+    expect_identical(nrow(s), 2L)
     expect_true(all(s$reject_rate >= 0 & s$reject_rate <= 1))
     # The IC50 = 1 scenario has zero true log-HR (comparator == experimental
     # dose-response) -- direction-aware rejection there should be rare.
